@@ -18,7 +18,7 @@ module mdplus_tb;
     task finish_tx;
         begin enable=0; @(negedge clk); end
     endtask
-    integer i, j, length, overrides=0, preserved=0;
+    integer i, j, length, overrides=0;
     reg [15:0] marker [0:3];
     reg [15:0] words [0:14738];
     integer start_node [0:3];

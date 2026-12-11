@@ -1,0 +1,11 @@
+[options]
+mode prove
+depth 12
+[engines]
+abc pdr
+[script]
+read -formal hps_ext.sv mdplus_formal.sv
+prep -top mdplus_formal -flatten
+[files]
+hps_ext.sv
+tests/mdplus_formal.sv

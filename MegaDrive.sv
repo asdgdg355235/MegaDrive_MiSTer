@@ -884,6 +884,10 @@ video_mixer #(.LINE_LENGTH(400), .GAMMA(1)) video_mixer
 (
 	.*,
 
+`ifdef MISTER_COMPONENT_LUT
+	.COMPONENT_RGB(COMPONENT_RGB),
+	.COMPONENT_NATIVE(COMPONENT_NATIVE),
+`endif
 	.scandoubler(~interlace && (scale || forced_scandoubler)),
 	.hq2x(scale==1),
 	.freeze_sync(),
