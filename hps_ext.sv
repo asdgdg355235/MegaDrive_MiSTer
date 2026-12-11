@@ -68,7 +68,9 @@ wire [7:0] cmd_byte = {3'b0, latched_track_loop, pending_volume,
 reg [15:0] io_dout;
 reg        dout_en;
 reg  [7:0] cmd;
-reg  [3:0] byte_cnt;
+// A deselect arms the header. Only the following data word has side effects.
+reg        expect_header;
+reg        first_data;
 reg        old_strobe;
 
 always @(posedge clk_sys) begin
@@ -87,7 +89,9 @@ always @(posedge clk_sys) begin
 		audio_active         <= 0;
 		dout_en              <= 0;
 		cmd                  <= 0;
-		byte_cnt             <= 0;
+		expect_header        <= ~io_enable;
+		first_data           <= 0;
+		old_strobe           <= io_strobe;
 	end
 	else begin
 		// Latch md_plus pulses (sticky until ACK clears them)
@@ -111,13 +115,14 @@ always @(posedge clk_sys) begin
 
 		if (~io_enable) begin
 			dout_en  <= 0;
-			byte_cnt <= 0;
+			expect_header <= 1;
+			first_data <= 0;
 			cmd      <= 0;
 		end
 		else if (io_strobe & ~old_strobe) begin
-			if (~|byte_cnt) begin
-				cmd     <= io_din[7:0];
-				dout_en <= (io_din[7:0] >= CMD_MDP_MIN) &&
+			if (expect_header) begin
+				cmd     <= io_din[15:8] == 0 ? io_din[7:0] : 8'h00;
+				dout_en <= (io_din[15:8] == 0) && (io_din[7:0] >= CMD_MDP_MIN) &&
 				           (io_din[7:0] <= CMD_MDP_MAX);
 
 				case (io_din[7:0])
@@ -129,21 +134,22 @@ always @(posedge clk_sys) begin
 						io_dout <= 16'h0000;
 				endcase
 
-				byte_cnt <= 1;
+				expect_header <= 0;
+				first_data <= 1;
 			end
 			else begin
-				byte_cnt <= byte_cnt + 1'd1;
+				first_data <= 0;
 
 				case (cmd)
 					CMD_MDP_STATUS: begin
-						if (byte_cnt == 4'd1)
+						if (first_data)
 							io_dout <= {latched_fade_sectors, latched_volume};
 						else
 							io_dout <= 16'h0000;
 					end
 
 					CMD_MDP_ACK: begin
-						if (byte_cnt == 4'd1) begin
+						if (first_data) begin
 							mdp_current_track <= io_din[15:8];
 							mdp_playing       <= io_din[0];
 							audio_active      <= io_din[0];
@@ -156,7 +162,7 @@ always @(posedge clk_sys) begin
 					end
 
 					CMD_MDP_AUDIO: begin
-						if (byte_cnt == 4'd1) begin
+						if (first_data) begin
 							audio_wr_ptr <= io_din;
 						end
 						io_dout <= 16'h0000;
